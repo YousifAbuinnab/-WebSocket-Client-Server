@@ -1,0 +1,45 @@
+version: '3.8'
+
+services:
+  websocket-server:
+    build: .
+    container_name: websocket-calculator-server
+    ports:
+      - "8765:8765"
+    environment:
+      - PYTHONUNBUFFERED=1
+      - SERVER_HOST=0.0.0.0
+      - SERVER_PORT=8765
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; s = socket.socket(); s.connect(('127.0.0.1', 8765)); s.close()"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+
+  websocket-client:
+    build: .
+    container_name: websocket-calculator-client
+    depends_on:
+      websocket-server:
+        condition: service_healthy
+    environment:
+      - PYTHONUNBUFFERED=1
+      - WEBSOCKET_SERVER_URI=ws://websocket-server:8765
+    command: ["python", "src/client.py"]
+    restart: "no"
+
+  test-runner:
+    build: .
+    container_name: websocket-calculator-test
+    depends_on:
+      websocket-server:
+        condition: service_healthy
+    environment:
+      - PYTHONUNBUFFERED=1
+      - WEBSOCKET_SERVER_URI=ws://websocket-server:8765
+    command: ["python", "test_project.py"]
+    restart: "no"
+    profiles:
+      - test
